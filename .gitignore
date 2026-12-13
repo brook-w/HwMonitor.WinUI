@@ -1,0 +1,15 @@
+bin/
+obj/
+publish/
+LocalEne/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.dll
+*.exe
+*.pdb
+*.log
+*.pfx
+.env*
