@@ -8,7 +8,65 @@ This is an independent project with a Simplified Chinese interface. It has no af
 
 > **Check compatibility before downloading.** Hardware testing covers one MS-iCraft Z890 Pacific with the wiring below. Sensor access, fan control and RGB each have different requirements. The source builds without vendor files. Physical RGB output requires two matching third-party DLLs. On a new machine, start with monitoring only and leave login startup off.
 
-![Live dashboard showing CPU history, fan channels and hardware readings](docs/dashboard.png)
+**Monitor temperatures, tune fans and change lighting in one window.** The Windows x64 build with local RGB libraries is about 98.6 MiB. With the dashboard open and rainbow lighting active, the two processes used about 160 MiB of private physical memory. [Measurement details](#resource-usage)
+
+![Dashboard with CPU history, fan RPM, motherboard voltages, DIMM temperatures and drive health](docs/dashboard.png)
+
+## Where this improves on my MAXSUN workflow
+
+These observations come from using Sync2 and MAXSUN FanControl on the system below. Other boards and vendor software versions may behave differently.
+
+| What got in my way | What HwMonitor.WinUI changes |
+| --- | --- |
+| I had to switch between two utilities to tune cooling and lighting. | **One window** combines monitoring, fan control and RGB. CPU temperature, target duty and actual RPM remain visible in the fan editor. |
+| Six fans ramp up together. I wanted different responses at idle and under load. | **Drag six curve points**, choose fixed duty or enable low-temperature stop. Save a draft before applying it, or return all channels to firmware in one click. |
+| Sync2 sometimes left me unsure whether a click had worked. | **11 effect buttons** show the selected preview separately from the applied mode. Retry detection and see device or component errors in the app. |
+| I wanted my settings back after a restart. | Applied curves and lighting are saved and restored when hardware checks pass. On this board, the local ENE libraries work without keeping the Sync2 service running. |
+
+## Feature gallery
+
+### Fan curve and low-temperature stop
+
+Drag a point or fine-tune it with the sliders. The green marker shows the current operating point. This CPU curve requests full duty at 90°C. Fan stop has separate restart logic.
+
+![Six-point CPU PWM curve with live feedback and fan stop enabled](docs/fan-curve.png)
+
+### Fixed duty and pump monitoring
+
+The 50% fixed-duty draft on the left has not been applied. The pump channel on this machine only reports RPM. Select an image for the full-size view.
+
+| Fixed-duty draft | Read-only pump channel |
+| --- | --- |
+| [![Fixed-duty editor](docs/fan-fixed.png)](docs/fan-fixed.png) | [![Pump RPM and read-only notice](docs/pump.png)](docs/pump.png) |
+
+### RGB shortcuts
+
+The board was running rainbow lighting at 50% speed and 1% effect brightness. Pick an effect directly, drag the sliders or use a brightness preset.
+
+![Lighting shortcuts, speed slider and brightness presets](docs/rgb.png)
+
+### Audio response and desktop settings
+
+The audio color preview on the left keeps the applied rainbow mode visible at the top. The settings page on the right controls the theme, login startup, tray behavior and master brightness.
+
+| Audio mode and color preview | Appearance, tray and master brightness |
+| --- | --- |
+| [![Audio meter and color presets](docs/rgb-audio.png)](docs/rgb-audio.png) | [![Theme, login startup, tray and brightness settings](docs/settings.png)](docs/settings.png) |
+
+## Resource usage
+
+| Windows x64 Release | Size |
+| --- | ---: |
+| Public source build without vendor RGB libraries | 98.4 MiB |
+| Local build with both RGB libraries | 98.6 MiB |
+| Additional disk space for one extracted version in the local cache | 231.5 MiB |
+
+| State | Main app | RGB worker | Combined |
+| --- | ---: | ---: | ---: |
+| Dashboard visible | 130.4 MiB | 29.5 MiB | **159.7 MiB** |
+| Hidden in the tray | 127.3 MiB | 29.3 MiB | **156.6 MiB** |
+
+Fan control and rainbow lighting remained active on the system below. Each figure is the median of five Windows `WorkingSetPrivate` samples taken about one second apart. The combined median uses the sum of both processes at each sample. EXE sizes come from the reorganized Release builds. Memory and cache figures come from the running local build before the source reorganization. These are observations on one PC. No equivalent benchmark was run on the vendor tools.
 
 ## Tested system
 
@@ -93,3 +151,7 @@ To propose another board, share the model, BIOS revision, Super I/O name, a reda
 ## License
 
 Original code is available under the [MIT license](LICENSE). Third-party components and drivers retain their own licenses, including MPL-2.0 for LibreHardwareMonitorLib.
+
+## Acknowledgments
+
+Thank you to [OpenAI Codex](https://openai.com/codex/). Mapping the fan channels, debugging lighting effects, building the curve editor and packaging the WinUI 3 app into a single EXE would have taken me a long time on my own. Codex helped me turn those ideas into code and gave me more time to test each change on my own hardware.
