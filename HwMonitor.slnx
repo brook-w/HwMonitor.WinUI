@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HwMonitor.WinUI/HwMonitor.WinUI.csproj" />
+  </Folder>
+</Solution>

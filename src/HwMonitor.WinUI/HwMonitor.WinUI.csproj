@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
@@ -8,7 +8,7 @@
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <UseWinUI>true</UseWinUI>
-    <DefaultItemExcludes>$(DefaultItemExcludes);publish\**;docs\**;LocalEne\**</DefaultItemExcludes>
+    <RepositoryRoot>$(MSBuildProjectDirectory)\..\..\</RepositoryRoot>
     <SelfContained>true</SelfContained>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\HwMonitor.ico</ApplicationIcon>
@@ -18,7 +18,7 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <AssemblyName>HwMonitor</AssemblyName>
     <RootNamespace>HwMonitor</RootNamespace>
-    <PublishDir>$(MSBuildProjectDirectory)\publish\</PublishDir>
+    <PublishDir>$(RepositoryRoot)publish\</PublishDir>
     <PublishSingleFile>true</PublishSingleFile>
     <EnableMsixTooling>true</EnableMsixTooling>
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
@@ -26,7 +26,10 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <Content Condition="Exists('LocalEne\AacHal_x64.dll') and Exists('LocalEne\SK_64.dll')" Include="LocalEne\AacHal_x64.dll;LocalEne\SK_64.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    <Content Condition="Exists('$(RepositoryRoot)LocalEne\AacHal_x64.dll') and Exists('$(RepositoryRoot)LocalEne\SK_64.dll')"
+             Include="$(RepositoryRoot)LocalEne\AacHal_x64.dll;$(RepositoryRoot)LocalEne\SK_64.dll"
+             Link="LocalEne\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\HwMonitor.ico;Assets\Fan.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
@@ -36,15 +39,15 @@
   </ItemGroup>
   <Target Name="PublishWinUIResources" AfterTargets="Publish" Condition="'$(PublishSingleFile)' != 'true'">
     <ItemGroup>
-      <WindowResource Include="$(TargetDir)*.xbf;$(TargetDir)$(AssemblyName).pri" />
+      <WindowResource Include="$(TargetDir)**\*.xbf;$(TargetDir)$(AssemblyName).pri" />
     </ItemGroup>
-    <Copy SourceFiles="@(WindowResource)" DestinationFolder="$(PublishDir)" />
+    <Copy SourceFiles="@(WindowResource)" DestinationFolder="$(PublishDir)%(WindowResource.RecursiveDir)" />
   </Target>
   <Target Name="BundleWinUIResources" AfterTargets="PrepareForBundle" Condition="'$(PublishSingleFile)' == 'true'">
     <ItemGroup>
-      <XbfResource Include="$(TargetDir)*.xbf" />
+      <XbfResource Include="$(TargetDir)**\*.xbf" />
       <FilesToBundle Include="@(XbfResource)">
-        <RelativePath>%(XbfResource.Filename)%(XbfResource.Extension)</RelativePath>
+        <RelativePath>%(XbfResource.RecursiveDir)%(XbfResource.Filename)%(XbfResource.Extension)</RelativePath>
       </FilesToBundle>
     </ItemGroup>
   </Target>

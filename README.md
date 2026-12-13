@@ -45,18 +45,18 @@
 git clone https://github.com/brook-w/HwMonitor.WinUI.git
 cd HwMonitor.WinUI
 dotnet --version
-dotnet restore
-dotnet build -c Debug
-dotnet publish -c Release
+dotnet restore HwMonitor.slnx
+dotnet build HwMonitor.slnx -c Debug
+dotnet publish src/HwMonitor.WinUI/HwMonitor.WinUI.csproj -c Release
 ```
 
-- 调试时可在支持该 SDK 的 Visual Studio 中打开 `HwMonitor.WinUI.csproj`。程序清单请求管理员权限。若调试器无法启动进程，可从调试输出目录直接运行程序并接受 UAC 提示。
+- 调试时可在支持该 SDK 的 Visual Studio 中打开 [`HwMonitor.slnx`](HwMonitor.slnx)。程序清单请求管理员权限。若调试器无法启动进程，可从调试输出目录直接运行程序并接受 UAC 提示。
 - Release 在 `publish\HwMonitor.exe` 生成自包含单文件。WinUI 资源一并打包，首次运行会解压到用户缓存。SDK 可能提示 `NETSDK1244`，项目为 WinUI 资源和本机组件保留了完整解压模式。
 - 源码不依赖同级旧项目。只使用监控和风扇功能时可跳过下节。
 
 ## 可选的 RGB 组件
 
-从你有权使用的原厂安装包取得匹配的 x64 文件，放在项目根目录下的 `LocalEne\`。该目录已被 Git 忽略。用 `Get-FileHash .\LocalEne\*.dll -Algorithm SHA256` 核对后重新执行 `dotnet publish -c Release`。
+从你有权使用的原厂安装包取得匹配的 x64 文件，放在仓库根目录（与 `HwMonitor.slnx` 同级）下的 `LocalEne\`。该目录已被 Git 忽略。用 `Get-FileHash .\LocalEne\*.dll -Algorithm SHA256` 核对后重新执行 `dotnet publish src/HwMonitor.WinUI/HwMonitor.WinUI.csproj -c Release`。
 
 | DLL | SHA-256 |
 | --- | --- |
@@ -79,12 +79,14 @@ dotnet publish -c Release
 
 ## 技术与源码导航
 
+从 [解决方案](HwMonitor.slnx) 打开 [WinUI 项目](src/HwMonitor.WinUI/)。应用入口是 [App.xaml.cs](src/HwMonitor.WinUI/App.xaml.cs)。主窗口的 XAML 和分部类位于同一目录，硬件控制和系统集成各自独立。
+
 | 模块 | 技术与文件 |
 | --- | --- |
-| 桌面与图形 | C#、.NET 11、WinUI 3、XAML、Windows App SDK 2.7.2、Win2D 1.4.0、Windows SDK BuildTools 10.0.28000.3231。见 `MainWindow.xaml`、`HardwareCards.cs`、`FanEditor.cs` |
-| 采集与调速 | LibreHardwareMonitorLib 0.9.6、Super I/O、PWM、分段线性插值与回差。见 `Snapshot.cs`、`FanController.cs`、`CpuFanPolicy.cs` |
-| 灯光 | 原生 DLL 互操作、COM、Windows Core Audio、独立 `--ene-render` 子进程、标准流和 JSON。见 `EneBoard.cs`、`Effects.cs`、`MaxsunLighting.cs` |
-| 系统集成 | Win32 托盘、任务计划程序、注册表、System.Text.Json。见 `TrayIcon.cs`、`Pages.cs`、`AppliedSettings.cs` |
+| 桌面与图形 | C#、.NET 11、WinUI 3、XAML、Windows App SDK 2.7.2、Win2D 1.4.0、Windows SDK BuildTools 10.0.28000.3231。[Views](src/HwMonitor.WinUI/Views/) |
+| 采集与调速 | LibreHardwareMonitorLib 0.9.6、Super I/O、PWM、分段线性插值与回差。[Monitoring](src/HwMonitor.WinUI/Monitoring/)、[Fans](src/HwMonitor.WinUI/Fans/) |
+| 灯光 | 原生 DLL 互操作、COM、Windows Core Audio、独立 `--ene-render` 子进程、标准流和 JSON。[Lighting](src/HwMonitor.WinUI/Lighting/) |
+| 系统集成 | Win32 托盘、任务计划程序、注册表、System.Text.Json。[Platform](src/HwMonitor.WinUI/Platform/)、[Settings](src/HwMonitor.WinUI/Settings/) |
 
 适配新主板时，请先提交脱敏的主板型号、BIOS、Super I/O 名称、只读传感器列表及已核实的接线。不要直接套用现有通道常量。
 

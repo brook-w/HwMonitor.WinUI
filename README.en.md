@@ -45,18 +45,18 @@ Use Windows x64 and the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotn
 git clone https://github.com/brook-w/HwMonitor.WinUI.git
 cd HwMonitor.WinUI
 dotnet --version
-dotnet restore
-dotnet build -c Debug
-dotnet publish -c Release
+dotnet restore HwMonitor.slnx
+dotnet build HwMonitor.slnx -c Debug
+dotnet publish src/HwMonitor.WinUI/HwMonitor.WinUI.csproj -c Release
 ```
 
-- For debugging, open `HwMonitor.WinUI.csproj` in a compatible Visual Studio installation. The manifest requests administrator privileges. If the debugger cannot launch it, start the debug executable directly and accept the UAC prompt.
+- For debugging, open [`HwMonitor.slnx`](HwMonitor.slnx) in a compatible Visual Studio installation. The manifest requests administrator privileges. If the debugger cannot launch it, start the debug executable directly and accept the UAC prompt.
 - Release produces one self-contained `publish\HwMonitor.exe`. WinUI resources and native dependencies extract into a user cache on first launch. SDK warning `NETSDK1244` refers to the full extraction mode used by this project.
 - No sibling project is required. Skip the next section for monitoring and fan control.
 
 ## Optional RGB components
 
-Obtain the matching x64 files from a vendor package you are authorized to use. Place both under `LocalEne\` in the project root. Git ignores that directory. Verify them with `Get-FileHash .\LocalEne\*.dll -Algorithm SHA256` and run `dotnet publish -c Release` again.
+Obtain the matching x64 files from a vendor package you are authorized to use. Place both under `LocalEne\` in the repository root next to `HwMonitor.slnx`. Git ignores that directory. Verify them with `Get-FileHash .\LocalEne\*.dll -Algorithm SHA256` and run `dotnet publish src/HwMonitor.WinUI/HwMonitor.WinUI.csproj -c Release` again.
 
 | DLL | SHA-256 |
 | --- | --- |
@@ -79,12 +79,14 @@ Applied settings live in `%LOCALAPPDATA%\HwMonitor\applied.json`. Drafts use `fa
 
 ## Technology and source map
 
+Open the [solution](HwMonitor.slnx) to load the [WinUI project](src/HwMonitor.WinUI/). Start with [App.xaml.cs](src/HwMonitor.WinUI/App.xaml.cs). The main window and its partial classes share a view folder. Hardware control and Windows integration live in separate folders.
+
 | Area | Implementation |
 | --- | --- |
-| Desktop and charts | C#, .NET 11, WinUI 3, XAML, Windows App SDK 2.7.2, Win2D 1.4.0, Windows SDK BuildTools 10.0.28000.3231. See `MainWindow.xaml`, `HardwareCards.cs` and `FanEditor.cs`. |
-| Sensors and cooling | LibreHardwareMonitorLib 0.9.6, Super I/O, PWM, piecewise linear interpolation and hysteresis. See `Snapshot.cs`, `FanController.cs` and `CpuFanPolicy.cs`. |
-| Lighting | Native DLL interop, COM, Windows Core Audio, a separate `--ene-render` worker, standard streams and JSON. See `EneBoard.cs`, `Effects.cs` and `MaxsunLighting.cs`. |
-| Windows integration | Win32 tray, Task Scheduler, registry and System.Text.Json. See `TrayIcon.cs`, `Pages.cs` and `AppliedSettings.cs`. |
+| Desktop and charts | C#, .NET 11, WinUI 3, XAML, Windows App SDK 2.7.2, Win2D 1.4.0, Windows SDK BuildTools 10.0.28000.3231. [Views](src/HwMonitor.WinUI/Views/) |
+| Sensors and cooling | LibreHardwareMonitorLib 0.9.6, Super I/O, PWM, piecewise linear interpolation and hysteresis. [Monitoring](src/HwMonitor.WinUI/Monitoring/) · [Fans](src/HwMonitor.WinUI/Fans/) |
+| Lighting | Native DLL interop, COM, Windows Core Audio, a separate `--ene-render` worker, standard streams and JSON. [Lighting](src/HwMonitor.WinUI/Lighting/) |
+| Windows integration | Win32 tray, Task Scheduler, registry and System.Text.Json. [Platform](src/HwMonitor.WinUI/Platform/) · [Settings](src/HwMonitor.WinUI/Settings/) |
 
 To propose another board, share the model, BIOS revision, Super I/O name, a redacted read-only sensor list and verified header wiring. Verify the mapping independently before reusing any channel IDs.
 
