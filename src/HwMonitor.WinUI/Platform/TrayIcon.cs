@@ -18,6 +18,8 @@ internal sealed class TrayIcon : IDisposable
     public event Action? ExitRequested;
     public bool Hidden { get; private set; }
     public event Action? Restored;
+    public event Action<bool>? PowerChanged;
+    private readonly nint powerRegistration;
 
     public TrayIcon(Window window, string iconPath)
     {
@@ -37,6 +39,7 @@ internal sealed class TrayIcon : IDisposable
         };
         installed = data.Icon != 0 && SetWindowSubclass(data.Handle, callback, 1, 0);
         ChangeWindowMessageFilterEx(hwnd, taskbarCreated, 1, 0);
+        if (installed) powerRegistration = RegisterSuspendResumeNotification(hwnd, 0);
         EnsureIcon();
         window.AppWindow.Changed += OnWindowChanged;
     }
@@ -79,6 +82,20 @@ internal sealed class TrayIcon : IDisposable
 
     private nint ProcessMessage(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint reference)
     {
+        if (message == 0x218) // WM_POWERBROADCAST
+        {
+            try
+            {
+                if (wParam == 4) PowerChanged?.Invoke(true); // PBT_APMSUSPEND
+                if (wParam is 18 or 7) // Automatic resume, user resume
+                {
+                    PowerChanged?.Invoke(false);
+                    if (added) added = Shell_NotifyIcon(1, ref data); // NIM_MODIFY
+                    if (!EnsureIcon() && Hidden) window.DispatcherQueue.TryEnqueue(Restore);
+                }
+            }
+            catch (Exception ex) { PowerLog.Write($"Power event: {ex}"); }
+        }
         if (message == IconMessage)
         {
             if ((uint)lParam == RightUp) window.DispatcherQueue.TryEnqueue(Menu);
@@ -105,6 +122,7 @@ internal sealed class TrayIcon : IDisposable
 
     public void Dispose()
     {
+        if (powerRegistration != 0) UnregisterSuspendResumeNotification(powerRegistration);
         window.AppWindow.Changed -= OnWindowChanged;
         if (added) Shell_NotifyIcon(Delete, ref data);
         Hidden = false;
@@ -133,6 +151,8 @@ internal sealed class TrayIcon : IDisposable
     }
 
     [DllImport("user32.dll")] private static extern bool ChangeWindowMessageFilterEx(nint hwnd, uint message, uint action, nint filter);
+    [DllImport("user32.dll")] private static extern nint RegisterSuspendResumeNotification(nint recipient, uint flags);
+    [DllImport("user32.dll")] private static extern bool UnregisterSuspendResumeNotification(nint handle);
     [DllImport("user32.dll")] private static extern nint CreatePopupMenu();
     [DllImport("user32.dll")] private static extern bool DestroyMenu(nint menu);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool AppendMenu(nint menu, uint flags, nuint id, string text);

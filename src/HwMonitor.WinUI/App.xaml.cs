@@ -25,12 +25,16 @@ public partial class App : Application
             Exit();
             return;
         }
+        PowerLog.Write($"Start PID={Environment.ProcessId}");
+        UnhandledException += (_, e) => PowerLog.Write($"UI error: {e.Exception}");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => PowerLog.Write($"Fatal: {e.ExceptionObject}");
         window = new MainWindow();
         var queue = window.DispatcherQueue;
         listener = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) =>
             queue.TryEnqueue(window.ShowMonitor), null, Timeout.Infinite, false);
         window.Closed += (_, _) =>
         {
+            PowerLog.Write("Window closed");
             listener.Unregister(null);
             signal.Dispose();
         };

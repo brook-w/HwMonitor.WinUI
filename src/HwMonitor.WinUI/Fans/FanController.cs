@@ -72,6 +72,20 @@ internal sealed class FanController : IDisposable
         }
     }
 
+    // Called under the same gate as Update. Keep the last applied profiles
+    // in memory but discard pre-sleep PWM and tachometer history.
+    public void Suspend()
+    {
+        foreach (var (id, item) in active.ToArray())
+        {
+            if (!item.Policy.Restricted) pendingRestore[id] = item.Profile;
+            Release(id);
+        }
+        startupTicks = 0;
+        busy = pendingRestore.Count != 0 || !requests.IsEmpty;
+        message = "等待主板恢复转速反馈。";
+    }
+
     public void Dispose()
     {
         foreach (int channel in active.Keys.ToArray()) Release(channel);
@@ -148,7 +162,8 @@ internal sealed class FanController : IDisposable
             {
                 Release(id);
                 changed = true;
-                message = $"{FanChannel.Name(id)} 占空比回读异常，已释放。";
+                message = $"{FanChannel.Name(id)} 占空比回读异常，已释放。目标 {item.Target}%，实际 {fan.Duty?.ToString("0'%'") ?? "无读数"}。";
+                PowerLog.Write($"{message} CPU={data.Package} RPM={fan.Rpm}");
                 continue;
             }
             int target = item.Profile.Target(data.Package!.Value);

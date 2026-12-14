@@ -35,6 +35,69 @@ public sealed partial class MainWindow : Window
     private volatile bool paused;
     private readonly FanController controller = new();
     private string layout = "";
+    private readonly object fanGate = new();
+    private IteBank? iteBank;
+    private volatile bool suspended;
+    private int powerGeneration;
+    private int resumedGeneration;
+    private bool bankWarning;
+    private Microsoft.UI.Dispatching.DispatcherQueue? monitorQueue;
+
+    private void OnPowerChanged(bool sleeping)
+    {
+        if (stop.IsCancellationRequested) return;
+        lock (fanGate)
+        {
+            if (sleeping == suspended) return;
+            suspended = sleeping;
+            Interlocked.Increment(ref powerGeneration);
+            if (sleeping)
+            {
+                PowerLog.Write("Suspend");
+                if (iteBank == null || iteBank.Ensure(out _)) controller.Suspend();
+                return;
+            }
+            PowerLog.Write("Resume");
+            var plan = lighting.Active;
+            if (plan != null && !lightBusy && !updatingTemperature)
+            {
+                lighting.Dispose();
+                startupLight = plan;
+            }
+        }
+    }
+
+    private bool BankReady()
+    {
+        if (iteBank == null) return true;
+        if (!iteBank.Ensure(out bool restored))
+        {
+            if (!bankWarning)
+            {
+                bankWarning = true;
+                PowerLog.Write("IT8613E bank unavailable, blocking writes");
+                monitorQueue!.TryEnqueue(() =>
+                {
+                    Status.Text = "正在重试主板连接";
+                    Warning.Message = "主板寄存器组无法确认，读数可能已过期，已暂停写入。";
+                    Warning.IsOpen = true;
+                    ApplyFan.IsEnabled = false;
+                });
+            }
+            return false;
+        }
+        if (restored || bankWarning)
+        {
+            PowerLog.Write($"IT8613E ready, bank reset={restored}");
+            if (bankWarning) monitorQueue!.TryEnqueue(() =>
+            {
+                Warning.IsOpen = false;
+                Warning.Message = "部分传感器不可用，请检查硬件驱动和访问权限。";
+            });
+            bankWarning = false;
+        }
+        return true;
+    }
 
     internal void ShowMonitor() => tray.Restore();
 
@@ -46,6 +109,7 @@ public sealed partial class MainWindow : Window
         var iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "HwMonitor.ico");
         AppWindow.SetIcon(iconPath);
         tray = new TrayIcon(this, iconPath);
+        tray.PowerChanged += OnPowerChanged;
         tray.Restored += () =>
         {
             if (latest != null) RefreshPage(latest);
@@ -107,20 +171,46 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var dispatcher = DispatcherQueue;
+            var dispatcher = monitorQueue = DispatcherQueue;
             await Task.Run(async () =>
             {
                 computer.Open();
+                var io = computer.Hardware.Where(h => h.HardwareType == HardwareType.Motherboard &&
+                    h.Name.Contains("Z890 Pacific", StringComparison.OrdinalIgnoreCase))
+                    .SelectMany(h => h.SubHardware).FirstOrDefault(h => h.Name == "ITE IT8613E");
+                if (io != null) iteBank = new IteBank(io);
+                PowerLog.Write($"Sensors opened, Pacific bank check={iteBank != null}");
+                long lastSample = Environment.TickCount64;
                 using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
                 do
                 {
-                    if (paused) continue;
+                    int generation = Volatile.Read(ref powerGeneration);
+                    if (suspended) continue;
+                    bool resumed = generation != resumedGeneration || Environment.TickCount64 - lastSample > 15000;
+                    lastSample = Environment.TickCount64;
+                    if (paused && !resumed) continue;
+                    lock (fanGate)
+                    {
+                        if (suspended || generation != powerGeneration || !BankReady()) continue;
+                        if (resumed)
+                        {
+                            controller.Suspend();
+                            resumedGeneration = generation;
+                            PowerLog.Write("Checking fresh readings before fan restore");
+                        }
+                    }
                     var snapshot = Snapshot.Read(computer);
                     snapshot.Fans.Sort((a, b) => FanChannel.Order(a.Index).CompareTo(FanChannel.Order(b.Index)));
-                    var state = controller.Update(computer, snapshot);
+                    FanState state;
+                    lock (fanGate)
+                    {
+                        if (suspended || generation != powerGeneration || !BankReady()) continue;
+                        state = controller.Update(computer, snapshot);
+                        if (resumed) PowerLog.Write($"Resume CPU={snapshot.Package}, fans={snapshot.Fans.Count}, active={state.Targets.Count}");
+                    }
                     dispatcher.TryEnqueue(() =>
                     {
-                        if (stop.IsCancellationRequested || paused) return;
+                        if (stop.IsCancellationRequested || paused || generation != powerGeneration) return;
                         fanState = state;
                         Record(snapshot);
                         RefreshLighting(snapshot.Package);
@@ -131,6 +221,7 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            PowerLog.Write($"Sampling failed: {ex}");
             Status.Text = "采集已停止";
             Pause.IsEnabled = false;
             FanPage.IsEnabled = ApplyFan.IsEnabled = false;
@@ -139,7 +230,11 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
-            try { controller.Dispose(); }
+            try
+            {
+                lock (fanGate)
+                    if (iteBank == null || iteBank.Ensure(out _)) controller.Dispose();
+            }
             finally { computer.Close(); }
         }
     }
